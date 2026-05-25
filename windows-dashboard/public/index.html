@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CodeBurn Codex 仪表盘</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">CodeBurn for Codex</p>
+          <h1>Codex Token 仪表盘</h1>
+          <p class="subtitle">
+            这是基于 CodeBurn 本地 JSON 输出做的 Windows 网页仪表盘。官方现成 GUI
+            只覆盖 macOS menubar，这里提供给 Windows 的本地可视化。
+          </p>
+        </div>
+        <div class="hero-actions">
+          <div id="lastUpdated" class="status-chip">等待加载</div>
+          <button id="refreshButton" class="primary-button" type="button">立即刷新</button>
+        </div>
+      </header>
+
+      <section class="control-bar">
+        <div id="periodTabs" class="period-tabs" aria-label="选择统计周期"></div>
+        <div class="control-note">
+          数据源: `codeburn --provider codex --format json`
+        </div>
+      </section>
+
+      <main id="app">
+        <section class="loading-card">
+          <div class="spinner"></div>
+          <p>正在读取本地 Codex 会话数据…</p>
+        </section>
+      </main>
+    </div>
+
+    <template id="emptyState">
+      <div class="empty-card">
+        <h2>暂时没有可展示的数据</h2>
+        <p>如果你刚开始使用 Codex，先跑几次会话后再刷新这个页面。</p>
+      </div>
+    </template>
+
+    <script src="/app.js" defer></script>
+  </body>
+</html>

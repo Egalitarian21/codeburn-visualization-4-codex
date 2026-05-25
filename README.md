@@ -1,0 +1,91 @@
+# CodeBurn Visualization for Codex
+
+一个面向 Windows 的 CodeBurn 可视化启动器，用来查看 OpenAI Codex 的 token 消耗、花费、每日趋势和项目分布。
+
+本项目基于 [getagentseal/codeburn](https://github.com/getagentseal/codeburn)，保留 CodeBurn CLI 的统计能力，并额外加入：
+
+- Windows 双击启动器：`codex-usage.vbs`
+- 本地 HTML dashboard：`windows-dashboard/`
+- 简体中文界面：`<html lang="zh-CN">`
+- Codex 专用数据源：`codeburn --provider codex --format json`
+
+## 功能
+
+- 查看今日、本月、7 天、30 天、全部周期的 Codex token 消耗。
+- 查看目前今日开销和目前本月开销，计价单位保持 CodeBurn 原始美元统计。
+- 使用横向柱状图对比每日消耗，鼠标悬浮可查看当天花费和 token 数。
+- 查看项目分布，项目名称仅显示路径末端文件夹名。
+- 启动时隐藏命令行窗口，只打开稳定存在的可视化网页窗口。
+
+## 环境要求
+
+- Windows 10/11
+- Node.js 22.13 或更高版本
+- 已存在 Codex 本地使用记录
+
+## 安装
+
+```powershell
+npm install
+```
+
+## 使用方式
+
+### 双击启动
+
+双击项目根目录中的：
+
+```text
+codex-usage.vbs
+```
+
+它会在后台启动本地服务，并打开：
+
+```text
+http://127.0.0.1:32107/
+```
+
+### 短命令启动
+
+```powershell
+.\codex-usage.cmd
+```
+
+如果服务已经在运行，启动器会直接打开 dashboard。
+
+## 项目结构
+
+```text
+.
+├─ codex-usage.cmd              # Windows 启动脚本
+├─ codex-usage.vbs              # 隐藏命令行窗口的双击启动器
+├─ windows-dashboard/
+│  ├─ server.mjs                # 本地 HTTP 服务和 CodeBurn JSON 数据适配
+│  └─ public/
+│     ├─ index.html             # 简体中文 HTML 页面
+│     ├─ app.js                 # dashboard 交互逻辑
+│     └─ styles.css             # 可视化样式
+├─ src/                         # CodeBurn CLI 源码
+└─ package.json
+```
+
+## 数据来源
+
+dashboard 后端会调用本仓库内的 CodeBurn CLI：
+
+```powershell
+node node_modules/tsx/dist/cli.mjs src/cli.ts report --provider codex --format json
+node node_modules/tsx/dist/cli.mjs src/cli.ts status --provider codex --format json
+```
+
+本项目不会上传或同步本地 Codex 记录；所有统计都在本机读取和展示。
+
+## 注意事项
+
+- 花费金额使用 CodeBurn 返回的美元成本，不做人民币换算。
+- 如果页面无数据，请先确认本机已有 Codex 使用记录，并在终端运行 `npm install`。
+- 如果端口 `32107` 被占用，可以修改 `codex-usage.cmd` 和 `windows-dashboard/server.mjs` 中的端口。
+
+## License
+
+MIT. Upstream CodeBurn copyright belongs to AgentSeal and contributors.
