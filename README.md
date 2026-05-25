@@ -2,6 +2,9 @@
 
 一个面向 Windows 的 CodeBurn 可视化启动器，用来查看 OpenAI Codex 的 token 消耗、花费、每日趋势和项目分布。
 
+<img width="1507" height="1215" alt="image" src="https://github.com/user-attachments/assets/7b7c27d4-779c-4c98-b2a1-235fb685a4c5" />
+
+
 本项目基于 [getagentseal/codeburn](https://github.com/getagentseal/codeburn)，保留 CodeBurn CLI 的统计能力，并额外加入：
 
 - Windows 双击启动器：`codex-usage.vbs`
