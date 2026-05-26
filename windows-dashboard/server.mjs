@@ -53,6 +53,10 @@ function mapPeriod(period) {
   }
 }
 
+function isIsoDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value || '')
+}
+
 async function runCodeburn(args) {
   const tsxCli = join(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs')
   const cli = join(repoRoot, 'src', 'cli.ts')
@@ -131,11 +135,16 @@ async function cached(key, producer) {
   return pending
 }
 
-async function getDashboardData(period) {
-  return cached(`dashboard:${period}`, async () => {
+async function getDashboardData(period, date) {
+  const reportArgs = date
+    ? ['report', '--from', date, '--to', date, '--format', 'json']
+    : mapPeriod(period)
+  const cacheKey = date ? `dashboard:date:${date}` : `dashboard:${period}`
+
+  return cached(cacheKey, async () => {
     const [status, rawReport] = await Promise.all([
       runCodeburn(['status', '--format', 'json']),
-      runCodeburn(mapPeriod(period)),
+      runCodeburn(reportArgs),
     ])
     const report = await addDailyTokenTotals(rawReport)
 
@@ -182,9 +191,17 @@ const server = createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/data') {
+    const date = url.searchParams.get('date') || ''
     const period = url.searchParams.get('period') || 'today'
+    if (date && !isIsoDate(date)) {
+      return json(res, 400, {
+        error: 'Invalid date',
+        details: 'date must be YYYY-MM-DD',
+      })
+    }
+
     try {
-      return json(res, 200, await getDashboardData(period))
+      return json(res, 200, await getDashboardData(period, date))
     } catch (error) {
       return json(res, 500, {
         error: 'Failed to load CodeBurn data',

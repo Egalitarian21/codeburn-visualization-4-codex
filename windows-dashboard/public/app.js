@@ -8,6 +8,7 @@ const periodOptions = [
 
 const state = {
   period: localStorage.getItem('codeburn.codex.period') || 'today',
+  selectedDate: null,
   timer: null,
 }
 
@@ -70,16 +71,24 @@ function buildTabs() {
   for (const [key, label] of periodOptions) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.className = `period-button${state.period === key ? ' active' : ''}`
+    button.className = `period-button${!state.selectedDate && state.period === key ? ' active' : ''}`
     button.textContent = label
     button.addEventListener('click', () => {
-      if (state.period === key) return
+      if (!state.selectedDate && state.period === key) return
       state.period = key
+      state.selectedDate = null
       localStorage.setItem('codeburn.codex.period', key)
       buildTabs()
       loadData()
     })
     tabs.appendChild(button)
+  }
+
+  if (state.selectedDate) {
+    const chip = document.createElement('span')
+    chip.className = 'period-date-chip'
+    chip.textContent = `选中日期：${state.selectedDate}`
+    tabs.appendChild(chip)
   }
 }
 
@@ -95,8 +104,43 @@ function dailyTokens(day, report) {
   return Math.round(periodTokens * (day.cost / periodCost))
 }
 
-function renderMetricCards(report, status) {
+function formatDateLabel(date) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '')
+  if (!match) return date || '选中日期'
+  return `${match[1]}年${Number(match[2])}月${Number(match[3])}日`
+}
+
+function renderMetricCards(report, status, selectedDate) {
   const currency = status.currency || report.currency || 'USD'
+  if (selectedDate) {
+    const tokens = totalTokens(report.overview.tokens)
+    const dateLabel = formatDateLabel(selectedDate)
+    return `
+      <section class="metrics-grid fade-up">
+        <article class="metric-card">
+          <div class="metric-label">选中日期开销</div>
+          <div class="metric-value">${formatMoney(report.overview.cost, currency)}</div>
+          <div class="metric-sub">${dateLabel} · ${formatInteger(report.overview.calls)} 次调用</div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">调用次数</div>
+          <div class="metric-value">${formatInteger(report.overview.calls)}</div>
+          <div class="metric-sub">${formatInteger(report.overview.sessions)} 个会话 · ${dateLabel}</div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">Token 总量</div>
+          <div class="metric-value">${formatCompact(tokens)}</div>
+          <div class="metric-sub">${formatInteger(tokens)} tokens · ${dateLabel}</div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">缓存命中率</div>
+          <div class="metric-value">${formatPercent(report.overview.cacheHitPercent)}</div>
+          <div class="metric-sub">${dateLabel}</div>
+        </article>
+      </section>
+    `
+  }
+
   return `
     <section class="metrics-grid fade-up">
       <article class="metric-card">
@@ -158,17 +202,6 @@ function renderDailyChart(daily, report, currency) {
   }
 
   const maxCost = Math.max(...daily.map((day) => Number(day.cost || 0)), 1)
-  const isSingleDay = state.period === 'today'
-
-  if (isSingleDay) {
-    return renderBarPanel(
-      '每日消耗',
-      '今天的花费和调用量。',
-      daily,
-      'cost',
-      (item) => `${formatMoney(item.cost, currency)} · ${formatCompact(dailyTokens(item, report))} tokens`,
-    )
-  }
 
   return `
     <section class="panel fade-up daily-chart-panel">
@@ -180,7 +213,7 @@ function renderDailyChart(daily, report, currency) {
       </div>
       <div class="daily-chart" role="img" aria-label="每日消耗柱状图">
         ${daily.map((day) => {
-          const height = Math.max(8, (Number(day.cost || 0) / maxCost) * 100)
+          const height = Math.max(2, (Number(day.cost || 0) / maxCost) * 100)
           const tokens = dailyTokens(day, report)
           const label = String(day.date || '').slice(5) || '未知'
           return `
@@ -188,6 +221,7 @@ function renderDailyChart(daily, report, currency) {
               <button
                 class="daily-bar-button"
                 type="button"
+                data-date="${escapeHtml(day.date)}"
                 style="--bar-height:${height}%"
                 aria-label="${escapeHtml(`${day.date}: ${formatMoney(day.cost, currency)}, ${formatInteger(tokens)} tokens`)}"
               >
@@ -259,40 +293,12 @@ function renderBarPanel(title, subtitle, items, valueKey, renderMeta, options = 
   `
 }
 
-function renderSessions(sessions, currency) {
-  if (!sessions?.length) return emptyPanel('最高花费会话')
-
-  return `
-    <section class="panel fade-up">
-      <div class="panel-header">
-        <div>
-          <h2 class="panel-title">最高花费会话</h2>
-          <div class="panel-subtitle">最贵的会话，适合定位哪里最花 tokens。</div>
-        </div>
-      </div>
-      <div class="session-list">
-        ${sessions.map((session) => `
-          <article class="session-row" title="${escapeHtml(session.sessionId)}">
-            <div class="session-topline">
-              <div class="session-name">${escapeHtml(lastPathSegment(session.project))}</div>
-              <div class="session-meta">${formatMoney(session.cost, currency)}</div>
-            </div>
-            <div class="session-bottomline">
-              <span class="muted">${escapeHtml(session.date)}</span>
-              <span class="muted">${formatInteger(session.calls)} 次调用</span>
-            </div>
-          </article>
-        `).join('')}
-      </div>
-    </section>
-  `
-}
-
 function renderProjects(projects, currency) {
+  const topProjects = (projects || []).slice(0, 5)
   return renderBarPanel(
     '项目分布',
     '哪些项目最消耗 Codex 预算。',
-    projects || [],
+    topProjects,
     'cost',
     (item) => `${formatMoney(item.cost, currency)} · ${formatInteger(item.sessions)} 个会话`,
     { name: 'lastPath' },
@@ -309,20 +315,11 @@ function renderModels(models, currency) {
   )
 }
 
-function renderTools(tools) {
-  return renderBarPanel(
-    '工具使用',
-    'Codex 在这个周期里最常调用的工具。',
-    tools || [],
-    'calls',
-    (item) => `${formatInteger(item.calls)} 次调用`,
-  )
-}
-
 function renderApp(payload) {
   const report = payload.report
   const status = payload.status
   const currency = status.currency || report.currency || 'USD'
+  const showDailyChart = !state.selectedDate && state.period !== 'today'
 
   if (!report?.overview) {
     app.innerHTML = document.querySelector('#emptyState').innerHTML
@@ -330,17 +327,13 @@ function renderApp(payload) {
   }
 
   app.innerHTML = `
-    ${renderMetricCards(report, status)}
+    ${renderMetricCards(report, status, state.selectedDate)}
     ${renderTokenStrip(report.overview.tokens)}
-    <section class="double-grid">
-      ${renderDailyChart(report.daily, report, currency)}
-      ${renderTools(report.tools)}
-    </section>
+    ${showDailyChart ? renderDailyChart(report.daily, report, currency) : ''}
     <section class="double-grid">
       ${renderProjects(report.projects, currency)}
       ${renderModels(report.models, currency)}
     </section>
-    ${renderSessions(report.topSessions, currency)}
   `
 }
 
@@ -359,7 +352,10 @@ async function loadData() {
   lastUpdated.textContent = '正在读取本地数据'
 
   try {
-    const response = await fetch(`/api/data?period=${encodeURIComponent(state.period)}`, {
+    const params = state.selectedDate
+      ? `date=${encodeURIComponent(state.selectedDate)}`
+      : `period=${encodeURIComponent(state.period)}`
+    const response = await fetch(`/api/data?${params}`, {
       cache: 'no-store',
     })
     const payload = await response.json()
@@ -384,6 +380,17 @@ function startAutoRefresh() {
 }
 
 buildTabs()
+app.addEventListener('click', (event) => {
+  const button = event.target.closest('.daily-bar-button[data-date]')
+  if (!button) return
+
+  const date = button.dataset.date
+  if (!date) return
+
+  state.selectedDate = date
+  buildTabs()
+  loadData()
+})
 refreshButton.addEventListener('click', loadData)
 startAutoRefresh()
 loadData()
